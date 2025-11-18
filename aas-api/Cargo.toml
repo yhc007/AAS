@@ -1,0 +1,19 @@
+[package]
+name = "aas-api"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+aas-core = { path = "../aas-core" }
+aas-registry = { path = "../aas-registry" }
+aas-server = { path = "../aas-server" }
+aas-opcua = { path = "../aas-opcua" }
+aas-aasx = { path = "../aas-aasx" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+actix-web = { workspace = true }
+actix-rt = { workspace = true }
+tokio = { workspace = true }
+thiserror = { workspace = true }
+anyhow = { workspace = true }
+env_logger = "0.10"

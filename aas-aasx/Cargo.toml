@@ -1,0 +1,13 @@
+[package]
+name = "aas-aasx"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+aas-core = { path = "../aas-core" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+zip = { workspace = true }
+quick-xml = { workspace = true }
+thiserror = { workspace = true }
+anyhow = { workspace = true }

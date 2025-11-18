@@ -1,0 +1,14 @@
+[package]
+name = "aas-server"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+aas-core = { path = "../aas-core" }
+aas-registry = { path = "../aas-registry" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+async-trait = { workspace = true }
+thiserror = { workspace = true }
+anyhow = { workspace = true }

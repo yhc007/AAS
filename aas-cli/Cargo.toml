@@ -1,0 +1,13 @@
+[package]
+name = "aas-cli"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+aas-core = { path = "../aas-core" }
+aas-registry = { path = "../aas-registry" }
+aas-server = { path = "../aas-server" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+anyhow = { workspace = true }
