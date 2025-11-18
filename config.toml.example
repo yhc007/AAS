@@ -1,0 +1,12 @@
+[database]
+url = "sqlite:aas_registry.db"
+
+[server]
+host = "0.0.0.0"
+port = 8080
+
+[opcua]
+default_endpoint = "opc.tcp://localhost:4840"
+default_security_policy = "None"
+default_security_mode = "None"
+
