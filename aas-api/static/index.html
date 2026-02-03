@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AAS Browser</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1><i class="fas fa-cogs"></i> AAS Browser</h1>
+            <p>Asset Administration Shell Explorer</p>
+        </header>
+
+        <nav class="nav">
+            <button id="refreshBtn" class="nav-btn"><i class="fas fa-sync-alt"></i> Refresh</button>
+            <button id="syncUmatiBtn" class="nav-btn"><i class="fas fa-sync"></i> Sync umati</button>
+            <button id="viewFocasBtn" class="nav-btn"><i class="fas fa-database"></i> View focas_db</button>
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="Search AAS...">
+                <button id="searchBtn"><i class="fas fa-search"></i></button>
+            </div>
+        </nav>
+
+        <div class="main-content">
+            <div class="sidebar">
+                <div class="sidebar-tabs">
+                    <button class="tab-btn active" data-tab="dashboard"><i class="fas fa-tachometer-alt"></i> Dashboard</button>
+                    <button class="tab-btn" data-tab="registry"><i class="fas fa-list"></i> Registry</button>
+                    <button class="tab-btn" data-tab="umati"><i class="fas fa-industry"></i> umati</button>
+                    <button class="tab-btn" data-tab="focas"><i class="fas fa-database"></i> focas_db</button>
+                </div>
+                <div id="dashboardTab" class="tab-content active">
+                    <h3><i class="fas fa-tachometer-alt"></i> Dashboard</h3>
+                    <div id="dashboardContent" class="dashboard-content">
+                        <div class="loading"><div class="loading-spinner"></div> Loading dashboard...</div>
+                    </div>
+                </div>
+                <div id="registryTab" class="tab-content">
+                    <h3><i class="fas fa-list"></i> AAS Registry</h3>
+                    <div id="aasList" class="aas-list">
+                        <div class="loading">Loading AAS instances...</div>
+                    </div>
+                </div>
+                <div id="umatiTab" class="tab-content">
+                    <h3><i class="fas fa-industry"></i> umati Machines</h3>
+                    <div id="umatiMachinesList" class="aas-list">
+                        <div class="loading">Click to load umati machines...</div>
+                    </div>
+                </div>
+                <div id="focasTab" class="tab-content">
+                    <h3><i class="fas fa-database"></i> focas_db AAS</h3>
+                    <div id="focasAasList" class="aas-list">
+                        <div class="loading">Click to load focas_db AAS...</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="content">
+                <div id="welcomePanel" class="panel welcome-panel">
+                    <h2>Welcome to AAS Browser</h2>
+                    <p>Select an AAS instance from the registry to explore its structure, submodels, and properties.</p>
+                    <div class="features">
+                        <div class="feature">
+                            <i class="fas fa-cube"></i>
+                            <h4>AAS Instances</h4>
+                            <p>Browse registered Asset Administration Shell instances</p>
+                        </div>
+                        <div class="feature">
+                            <i class="fas fa-sitemap"></i>
+                            <h4>Submodels</h4>
+                            <p>Explore submodels and their semantic definitions</p>
+                        </div>
+                        <div class="feature">
+                            <i class="fas fa-database"></i>
+                            <h4>Properties</h4>
+                            <p>Inspect property values and data types</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="aasDetailPanel" class="panel aas-detail-panel" style="display: none;">
+                    <div class="panel-header">
+                        <h2 id="aasTitle"><i class="fas fa-cube"></i> AAS Details</h2>
+                        <button id="backBtn" class="back-btn"><i class="fas fa-arrow-left"></i> Back</button>
+                    </div>
+                    <div id="aasContent" class="aas-content">
+                        <!-- AAS details will be loaded here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer class="footer">
+            <p>&copy; 2024 AAS Browser - Asset Administration Shell Explorer</p>
+        </footer>
+    </div>
+
+    <!-- Modal for property details -->
+    <div id="propertyModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalTitle">Property Details</h3>
+                <span class="close">&times;</span>
+            </div>
+            <div id="modalBody" class="modal-body">
+                <!-- Property details will be loaded here -->
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

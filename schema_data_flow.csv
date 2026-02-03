@@ -1,0 +1,42 @@
+데이터 흐름도
+
+순서,원본 테이블,데이터베이스,도구/방법,대상 테이블,데이터베이스,설명
+1,cnc_machines,focas_db,migrate_cnc_to_umati.sh,umati_machines,umati,활성 CNC 기계 데이터를 umati로 복사
+2,umati_machines,umati,add_sensors.sh,umati_sensors,umati,각 기계에 센서 추가 (기계당 2개)
+3,umati_sensors,umati,add_sensors.sh,umati_measurements,umati,각 센서에 측정값 추가
+4,umati_machines,umati,웹 UI (Sync umati),aas_shells,focas_db,umati 기계 데이터를 AAS Shell로 변환
+5,umati_sensors,umati,웹 UI (Sync umati),aas_submodels,focas_db,umati 센서 데이터를 AAS Submodel로 변환
+
+변환 매핑 테이블
+
+원본 테이블,원본 컬럼,대상 테이블,대상 컬럼/필드,변환 규칙
+cnc_machines,id,umati_machines,id,그대로 복사
+cnc_machines,machine_name,umati_machines,name,그대로 복사
+cnc_machines,type,umati_machines,machine_type,그대로 복사
+cnc_machines,machine_code,umati_machines,serial_number,그대로 복사
+cnc_machines,nc_id,umati_machines,model,그대로 복사
+cnc_machines,*,umati_machines,manufacturer,고정값: FANUC
+umati_machines,id,aas_shells,identification.id,umati.machine.{id} 형식
+umati_machines,name,aas_shells,id_short,그대로 복사
+umati_machines,*,aas_shells,shell_json,전체 AAS 구조로 변환
+umati_sensors,id,aas_submodels,identification.id,그대로 사용
+umati_sensors,name,aas_submodels,id_short,그대로 복사
+umati_sensors,*,aas_submodels,submodel_json,전체 Submodel 구조로 변환
+
+현재 통계
+
+테이블명,데이터베이스,레코드 수,비고
+cnc_machines,focas_db,44개,활성 기계만
+umati_machines,umati,44개,
+umati_sensors,umati,88개,기계당 2개 (Status, Connection)
+umati_measurements,umati,88개,센서당 1개
+aas_shells,focas_db,44개,
+aas_submodels,focas_db,88개,AAS당 2개 Submodel
+
+관련 스크립트
+
+스크립트명,설명,용도
+migrate_cnc_to_umati.sh,cnc_machines → umati_machines 데이터 복사,초기 데이터 마이그레이션
+add_sensors.sh,umati_sensors 및 umati_measurements 데이터 생성,센서 데이터 추가
+fix_permissions.sh,데이터베이스 권한 설정,PostgreSQL 권한 구성
+웹 UI Sync umati 버튼,umati → AAS 변환,실시간 AAS 변환

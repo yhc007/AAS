@@ -16,6 +16,12 @@ pub enum ApiError {
     
     #[error("Invalid request: {0}")]
     InvalidRequest(String),
+
+    #[error("Internal error: {0}")]
+    InternalError(String),
+
+    #[error("Not found: {0}")]
+    NotFound(String),
 }
 
 impl ResponseError for ApiError {
@@ -38,6 +44,12 @@ impl ResponseError for ApiError {
             }
             ApiError::InvalidRequest(msg) => {
                 (actix_web::http::StatusCode::BAD_REQUEST, msg.clone())
+            }
+            ApiError::InternalError(msg) => {
+                (actix_web::http::StatusCode::INTERNAL_SERVER_ERROR, msg.clone())
+            }
+            ApiError::NotFound(msg) => {
+                (actix_web::http::StatusCode::NOT_FOUND, msg.clone())
             }
             _ => (
                 actix_web::http::StatusCode::INTERNAL_SERVER_ERROR,

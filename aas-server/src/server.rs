@@ -5,7 +5,7 @@ use crate::error::ServerError;
 
 pub struct AasServer<R: AasRepository, S: AasStorage> {
     repository: R,
-    registry: AasRegistry<S>,
+    pub registry: AasRegistry<S>,
 }
 
 impl<R: AasRepository, S: AasStorage> AasServer<R, S> {

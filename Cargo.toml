@@ -4,9 +4,11 @@ members = [
     "aas-registry",
     "aas-server",
     "aas-opcua",
+    "aas-opcua-server",
     "aas-api",
     "aas-aasx",
     "aas-cli",
+    "aas-umati",
 ]
 resolver = "2"
 
@@ -20,7 +22,7 @@ serde_json = "1.0"
 tokio = { version = "1.0", features = ["full"] }
 actix-web = "4.4"
 actix-rt = "2.9"
-sqlx = { version = "0.7", features = ["runtime-tokio-native-tls", "sqlite"] }
+sqlx = { version = "0.7", features = ["runtime-tokio-native-tls", "postgres", "sqlite", "chrono"] }
 async-trait = "0.1"
 thiserror = "1.0"
 anyhow = "1.0"
@@ -30,4 +32,6 @@ quick-xml = { version = "0.31", features = ["serialize"] }
 reqwest = { version = "0.11", features = ["json"] }
 uuid = { version = "1.0", features = ["v4", "serde"] }
 log = "0.4"
+dotenvy = "0.15"
+chrono = { version = "0.4", features = ["serde"] }
 

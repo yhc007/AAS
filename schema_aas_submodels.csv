@@ -1,0 +1,21 @@
+테이블명,영문 컬럼명,한글 컬럼명,데이터 타입 및 길이,NULL 옵션,PK,FK,설명
+aas_submodels,id,Submodel ID,TEXT,NOT NULL,PK,,Submodel의 고유 식별자 (예: umati.sensor.MM1001_status)
+aas_submodels,aas_id,AAS ID,TEXT,NOT NULL,,FK,이 Submodel이 속한 AAS의 ID
+aas_submodels,id_short,짧은 ID,TEXT,NULL,,,사람이 읽기 쉬운 짧은 ID (예: Machine Status)
+aas_submodels,submodel_json,Submodel JSON 데이터,JSONB,NOT NULL,,,Submodel의 전체 JSON 데이터를 JSONB 형식으로 저장
+aas_submodels,created_at,생성 일시,TIMESTAMP WITH TIME ZONE,NULL (DEFAULT: CURRENT_TIMESTAMP),,,레코드 생성 시간
+aas_submodels,updated_at,수정 일시,TIMESTAMP WITH TIME ZONE,NULL (DEFAULT: CURRENT_TIMESTAMP),,,레코드 마지막 수정 시간
+
+인덱스 정보
+인덱스명,컬럼,타입
+aas_submodels_pkey,id,PRIMARY KEY
+idx_aas_submodels_aas_id,aas_id,INDEX
+
+외래키 제약조건
+제약조건명,컬럼,참조 테이블,참조 컬럼,삭제 규칙
+aas_submodels_aas_id_fkey,aas_id,aas_shells,id,ON DELETE CASCADE
+
+테이블 설명
+AAS의 Submodel 정보를 저장하는 테이블
+상위 AAS Shell이 삭제되면 관련 Submodel도 자동 삭제됨
+현재 레코드 수: 88개

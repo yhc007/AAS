@@ -1,0 +1,19 @@
+테이블명,영문 컬럼명,한글 컬럼명,데이터 타입 및 길이,NULL 옵션,PK,FK,설명
+umati_measurements,id,측정값 ID,VARCHAR,NOT NULL,PK,,측정값의 고유 식별자
+umati_measurements,sensor_id,센서 ID,VARCHAR,NOT NULL,,FK,이 측정값이 속한 센서의 ID
+umati_measurements,value,측정값,VARCHAR,NULL,,,센서에서 측정한 실제 값
+umati_measurements,timestamp,측정 시간,TIMESTAMP,NULL,,,측정이 이루어진 시간
+
+인덱스 정보
+인덱스명,컬럼,타입
+umati_measurements_pkey,id,PRIMARY KEY
+
+외래키 제약조건
+제약조건명,컬럼,참조 테이블,참조 컬럼,삭제 규칙
+umati_measurements_sensor_id_fkey,sensor_id,umati_sensors,id,ON DELETE CASCADE
+
+테이블 설명
+센서의 실제 측정값 저장
+AAS Submodel의 Property로 변환됨
+시계열 데이터 저장 가능
+현재 레코드 수: 88개

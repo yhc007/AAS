@@ -1,0 +1,22 @@
+테이블명,영문 컬럼명,한글 컬럼명,데이터 타입 및 길이,NULL 옵션,PK,FK,설명
+cnc_machines,id,기계 ID,VARCHAR,NOT NULL,PK,,CNC 기계의 고유 식별자
+cnc_machines,nc_id,NC ID,VARCHAR(100),NULL,,,수치제어 장치 ID
+cnc_machines,machine_name,기계 이름,VARCHAR,NULL,,,기계의 표시 이름
+cnc_machines,machine_code,머신 코드,VARCHAR(50),NULL,,,기계 코드
+cnc_machines,type,기계 타입,VARCHAR,NULL,,,기계 종류 (예: HORIZONTAL_MCT, VERTICAL_TL, CNC)
+cnc_machines,nc_host,NC 호스트 IP,VARCHAR,NULL,,,수치제어 장치의 IP 주소
+cnc_machines,nc_port,NC 포트,INTEGER,NULL (DEFAULT: 8193),,,수치제어 장치의 포트 번호
+cnc_machines,shop_id,공장 ID,INTEGER,NULL (DEFAULT: 1),,,기계가 속한 공장 ID
+cnc_machines,is_active,활성 여부,BOOLEAN,NULL (DEFAULT: true),,,기계 활성 상태 (true/false)
+cnc_machines,created_at,생성 일시,TIMESTAMP,NULL (DEFAULT: CURRENT_TIMESTAMP),,,레코드 생성 시간
+cnc_machines,updated_at,수정 일시,TIMESTAMP,NULL (DEFAULT: CURRENT_TIMESTAMP),,,레코드 마지막 수정 시간
+
+인덱스 정보
+인덱스명,컬럼,타입
+cnc_machines_pkey,id,PRIMARY KEY
+
+테이블 설명
+FOCAS 시스템의 원본 CNC 기계 데이터
+이 데이터가 umati_machines로 복사되고 최종적으로 AAS로 변환됨
+is_active=true인 기계만 변환 대상
+현재 활성 레코드 수: 44개

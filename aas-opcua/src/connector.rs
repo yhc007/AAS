@@ -1,14 +1,17 @@
 use opcua::client::prelude::*;
-use aas_core::{Submodel, SubmodelElement, Identifier, IdentifierType};
 use aas_server::AasServer;
 use crate::mapper::{OpcuaToAasMapper, OpcuaMapping};
 use crate::error::OpcuaError;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 use std::collections::HashMap;
+use std::str::FromStr;
+
+type SessionType = Arc<opcua::sync::RwLock<Session>>;
 
 pub struct OpcuaConnector {
     client: Arc<RwLock<Option<Client>>>,
+    session: Arc<RwLock<Option<SessionType>>>,
     mappings: Arc<RwLock<HashMap<String, OpcuaMapping>>>,
 }
 
@@ -16,6 +19,7 @@ impl OpcuaConnector {
     pub fn new() -> Self {
         Self {
             client: Arc::new(RwLock::new(None)),
+            session: Arc::new(RwLock::new(None)),
             mappings: Arc::new(RwLock::new(HashMap::new())),
         }
     }
@@ -24,26 +28,41 @@ impl OpcuaConnector {
         let mut client_config = ClientConfig::default();
         client_config.application_name = "AAS OPC UA Connector".to_string();
         client_config.application_uri = "urn:AAS:OPCUA:Connector".to_string();
-        
-        let client = Client::new(client_config);
-        
-        // 연결
+
+        let mut client = Client::new(client_config);
+
+        // 특정 엔드포인트 URL로 직접 연결 시도
+        // opc.tcp://hostname:port 형식의 URL 파싱
+        let endpoint: opcua::types::EndpointDescription = (
+            endpoint_url,
+            "http://opcfoundation.org/UA/SecurityPolicy#None",
+            opcua::types::MessageSecurityMode::None,
+        ).into();
+
+        // 세션 생성 및 직접 연결
         let session = client.connect_to_endpoint(
-            (endpoint_url, SecurityPolicy::None.to_str(), MessageSecurityMode::None, UserTokenPolicy::anonymous()),
-        ).await
-        .map_err(|e| OpcuaError::Connection(format!("Failed to connect: {:?}", e)))?;
-        
+                endpoint,
+                IdentityToken::Anonymous,
+            )
+            .map_err(|e| OpcuaError::Connection(format!("Failed to connect to {}: {:?}", endpoint_url, e)))?;
+
         let mut client_guard = self.client.write().await;
         *client_guard = Some(client);
-        
+
+        let mut session_guard = self.session.write().await;
+        *session_guard = Some(session);
+
+        log::info!("Successfully connected to OPC UA server: {}", endpoint_url);
         Ok(())
     }
     
     pub async fn disconnect(&self) -> Result<(), OpcuaError> {
+        let mut session_guard = self.session.write().await;
+        session_guard.take();
+        
         let mut client_guard = self.client.write().await;
-        if let Some(client) = client_guard.take() {
-            // 연결 종료는 클라이언트 drop 시 자동으로 처리됨
-        }
+        client_guard.take();
+        
         Ok(())
     }
     
@@ -51,57 +70,100 @@ impl OpcuaConnector {
         &self,
         node_id: &str,
     ) -> Result<(String, Option<opcua::types::Variant>), OpcuaError> {
-        let client_guard = self.client.read().await;
-        let client = client_guard.as_ref()
+        let session_guard = self.session.read().await;
+        let session = session_guard.as_ref()
             .ok_or_else(|| OpcuaError::Connection("Not connected".to_string()))?;
         
-        let session = client.session().await
-            .ok_or_else(|| OpcuaError::Connection("Session not available".to_string()))?;
-        
-        let node_id = opcua::types::NodeId::from_str(node_id)
+        let node_id = NodeId::from_str(node_id)
             .map_err(|e| OpcuaError::Opcua(format!("Invalid node ID: {:?}", e)))?;
         
-        // 노드 읽기
-        let data_value = session.read_value(AttributeId::Value, &node_id)
-            .map_err(|e| OpcuaError::Opcua(format!("Failed to read node: {:?}", e)))?;
+        // 노드 읽기 - AttributeService trait의 read 메서드 사용
+        let session_guard = session.read();
         
-        let display_name = session.read_value(AttributeId::DisplayName, &node_id)
-            .and_then(|dv| {
-                if let opcua::types::Variant::LocalizedText(lt) = dv.value {
-                    Ok(lt.text)
-                } else {
-                    Err(opcua::sync::RpcError::from(opcua::types::StatusCode::BadAttributeIdInvalid))
-                }
-            })
-            .unwrap_or_else(|_| node_id.to_string());
-        
-        let value = if data_value.value == opcua::types::Variant::Null {
-            None
-        } else {
-            Some(data_value.value)
+        // Value 속성 읽기
+        let read_value_id = opcua::types::ReadValueId {
+            node_id: node_id.clone(),
+            attribute_id: opcua::types::AttributeId::Value as u32,
+            index_range: opcua::types::UAString::null(),
+            data_encoding: opcua::types::QualifiedName::null(),
         };
+        
+        let data_values = (*session_guard).read(
+            &[read_value_id],
+            opcua::types::TimestampsToReturn::Both,
+            0.0,
+        )
+        .map_err(|e| OpcuaError::Opcua(format!("Failed to read node: {:?}", e)))?;
+        
+        let data_value = data_values.get(0)
+            .ok_or_else(|| OpcuaError::Opcua("No data value returned".to_string()))?;
+        
+        // DisplayName 속성 읽기
+        let read_display_name_id = opcua::types::ReadValueId {
+            node_id: node_id.clone(),
+            attribute_id: opcua::types::AttributeId::DisplayName as u32,
+            index_range: opcua::types::UAString::null(),
+            data_encoding: opcua::types::QualifiedName::null(),
+        };
+        
+        let display_name_values = (*session_guard).read(
+            &[read_display_name_id],
+            opcua::types::TimestampsToReturn::Both,
+            0.0,
+        )
+        .ok();
+        
+        let display_name = display_name_values
+            .and_then(|values| values.get(0).cloned())
+            .and_then(|dv| {
+                dv.value.and_then(|v| {
+                    if let opcua::types::Variant::LocalizedText(lt) = v {
+                        Some(lt.text.to_string())
+                    } else {
+                        None
+                    }
+                })
+            })
+            .unwrap_or_else(|| format!("{}", node_id));
+        
+        // Variant가 null인지 확인 (opcua 0.12에서는 Option<Variant>로 반환됨)
+        let value = data_value.value.clone();
         
         Ok((display_name, value))
     }
     
     pub async fn browse_node(&self, node_id: &str) -> Result<Vec<String>, OpcuaError> {
-        let client_guard = self.client.read().await;
-        let client = client_guard.as_ref()
+        let session_guard = self.session.read().await;
+        let session = session_guard.as_ref()
             .ok_or_else(|| OpcuaError::Connection("Not connected".to_string()))?;
         
-        let session = client.session().await
-            .ok_or_else(|| OpcuaError::Connection("Session not available".to_string()))?;
-        
-        let node_id = opcua::types::NodeId::from_str(node_id)
+        let node_id = NodeId::from_str(node_id)
             .map_err(|e| OpcuaError::Opcua(format!("Invalid node ID: {:?}", e)))?;
         
-        // 노드 브라우징
-        let browse_result = session.browse(Some(&node_id), BrowseDirection::Forward, None, None)
+        // 노드 브라우징 - BrowseDescription 배열을 만들어야 합니다
+        let browse_description = opcua::types::BrowseDescription {
+            node_id: node_id.clone(),
+            browse_direction: opcua::types::BrowseDirection::Forward,
+            reference_type_id: opcua::types::NodeId::null(),
+            include_subtypes: true,
+            node_class_mask: 0,
+            result_mask: 0,
+        };
+        
+        let browse_descriptions = vec![browse_description];
+        let session_guard = session.read();
+        let browse_results = (*session_guard).browse(&browse_descriptions)
             .map_err(|e| OpcuaError::Opcua(format!("Failed to browse: {:?}", e)))?;
         
         let mut node_ids = Vec::new();
-        for reference in browse_result.references {
-            node_ids.push(reference.node_id.node_id.to_string());
+        if let Some(results) = browse_results {
+            for result in results {
+                if let Some(references) = result.references {
+                    for reference in references {
+                        node_ids.push(format!("{}", reference.node_id));
+                    }
+                }
+            }
         }
         
         Ok(node_ids)

@@ -19,5 +19,8 @@ pub enum ServerError {
     
     #[error("Registry error: {0}")]
     Registry(#[from] aas_registry::RegistryError),
+    
+    #[error("Storage error: {0}")]
+    Storage(String),
 }
 

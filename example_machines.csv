@@ -1,0 +1,6 @@
+id,name,type,manufacturer,serial_number,model
+machine001,CNC Machine 1,CNC,FANUC,SN12345,Series 30i
+machine002,Lathe Machine 1,Lathe,DMG MORI,SN67890,NLX 2500
+machine003,Milling Machine 1,Milling,Haas,SN11111,VF-2
+machine004,Grinding Machine 1,Grinding,Studer,SN22222,S33
+machine005,Drilling Machine 1,Drilling,Makino,SN33333,a51nx

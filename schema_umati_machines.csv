@@ -1,0 +1,19 @@
+테이블명,영문 컬럼명,한글 컬럼명,데이터 타입 및 길이,NULL 옵션,PK,FK,설명
+umati_machines,id,기계 ID,VARCHAR,NOT NULL,PK,,기계의 고유 식별자
+umati_machines,name,기계 이름,VARCHAR,NULL,,,기계의 표시 이름
+umati_machines,machine_type,기계 타입,VARCHAR,NULL,,,기계 종류 (예: HORIZONTAL_MCT, VERTICAL_TL)
+umati_machines,manufacturer,제조사,VARCHAR,NULL,,,기계 제조사 (예: FANUC)
+umati_machines,serial_number,시리얼 번호,VARCHAR,NULL,,,기계 시리얼 번호
+umati_machines,model,모델명,VARCHAR,NULL,,,기계 모델명
+umati_machines,created_at,생성 일시,TIMESTAMP,NULL (DEFAULT: CURRENT_TIMESTAMP),,,레코드 생성 시간
+umati_machines,updated_at,수정 일시,TIMESTAMP,NULL (DEFAULT: CURRENT_TIMESTAMP),,,레코드 마지막 수정 시간
+
+인덱스 정보
+인덱스명,컬럼,타입
+umati_machines_pkey,id,PRIMARY KEY
+
+테이블 설명
+umati 표준 기계 정보를 저장하는 소스 테이블
+AAS로 변환되기 전 원본 기계 데이터 저장
+focas_db의 cnc_machines 테이블에서 데이터를 가져와 저장
+현재 레코드 수: 44개

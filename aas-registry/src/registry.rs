@@ -2,7 +2,7 @@ use crate::storage::{AasDescriptor, AasStorage, Endpoint};
 use crate::error::RegistryError;
 
 pub struct AasRegistry<S: AasStorage> {
-    storage: S,
+    pub storage: S,
 }
 
 impl<S: AasStorage> AasRegistry<S> {

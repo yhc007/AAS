@@ -61,6 +61,11 @@ fn generate_config_from_env() -> String {
         "None".to_string()
     };
 
+    let server_port = env::var("SERVER_PORT")
+        .unwrap_or_else(|_| "8080".to_string());
+    let server_host = env::var("SERVER_HOST")
+        .unwrap_or_else(|_| "0.0.0.0".to_string());
+
     format!(
         r#"use aas_core::config::*;
 use std::sync::LazyLock;
@@ -71,8 +76,8 @@ pub static COMPILED_CONFIG: LazyLock<AppConfig> = LazyLock::new(|| AppConfig {{
         max_connections: 10,
     }},
     server: ServerConfig {{
-        host: "0.0.0.0".to_string(),
-        port: 8080,
+        host: "{}".to_string(),
+        port: {},
         log_level: "{}".to_string(),
     }},
     umati: UmatiConfig {{
@@ -90,6 +95,8 @@ pub static COMPILED_CONFIG: LazyLock<AppConfig> = LazyLock::new(|| AppConfig {{
     }},
 }});"#,
         database_url,
+        server_host,
+        server_port,
         rust_log,
         umati_url_str,
         umati_enabled,

@@ -1,4 +1,4 @@
-use aas_core::{Submodel, SubmodelElement, Property, Referable, ValueType, HasSemantics};
+use aas_core::{SubmodelElement, Property, Referable, ValueType};
 use serde::{Deserialize, Serialize};
 use crate::error::OpcuaError;
 
@@ -16,7 +16,7 @@ pub struct OpcuaToAasMapper;
 
 impl OpcuaToAasMapper {
     pub fn node_to_property(
-        node_id: &str,
+        _node_id: &str,
         node_name: &str,
         value: Option<opcua::types::Variant>,
         value_type: Option<&str>,
@@ -49,7 +49,7 @@ impl OpcuaToAasMapper {
     
     fn variant_to_value(
         variant: &opcua::types::Variant,
-        hint_type: Option<&str>,
+        _hint_type: Option<&str>,
     ) -> Result<(Option<String>, ValueType), OpcuaError> {
         use opcua::types::*;
         
@@ -65,7 +65,7 @@ impl OpcuaToAasMapper {
             Variant::UInt64(v) => Ok((Some(v.to_string()), ValueType::UnsignedLong)),
             Variant::Float(v) => Ok((Some(v.to_string()), ValueType::Float)),
             Variant::Double(v) => Ok((Some(v.to_string()), ValueType::Double)),
-            Variant::String(v) => Ok((Some(v.clone()), ValueType::String)),
+            Variant::String(v) => Ok((Some(v.to_string()), ValueType::String)),
             Variant::DateTime(v) => {
                 // DateTime을 문자열로 변환
                 Ok((
@@ -82,12 +82,12 @@ impl OpcuaToAasMapper {
                     ValueType::Base64Binary,
                 ))
             }
-            Variant::XmlElement(v) => Ok((Some(v.clone()), ValueType::String)),
+            Variant::XmlElement(v) => Ok((Some(v.to_string()), ValueType::String)),
             Variant::NodeId(v) => Ok((Some(format!("{}", v)), ValueType::String)),
             Variant::ExpandedNodeId(v) => Ok((Some(format!("{}", v)), ValueType::String)),
             Variant::StatusCode(v) => Ok((Some(format!("{:?}", v)), ValueType::String)),
-            Variant::QualifiedName(v) => Ok((Some(v.to_string()), ValueType::String)),
-            Variant::LocalizedText(v) => Ok((Some(v.text.clone()), ValueType::String)),
+            Variant::QualifiedName(v) => Ok((Some(format!("{}:{}", v.namespace_index, v.name.to_string())), ValueType::String)),
+            Variant::LocalizedText(v) => Ok((Some(v.text.to_string()), ValueType::String)),
             Variant::ExtensionObject(_) => {
                 Ok((Some("ExtensionObject".to_string()), ValueType::String))
             }
@@ -96,7 +96,7 @@ impl OpcuaToAasMapper {
             Variant::DiagnosticInfo(_) => {
                 Ok((Some("DiagnosticInfo".to_string()), ValueType::String))
             }
-            Variant::Null => Ok((None, ValueType::String)),
+            Variant::Empty => Ok((None, ValueType::String)),
             _ => Ok((Some("Unknown".to_string()), ValueType::String)),
         }
     }

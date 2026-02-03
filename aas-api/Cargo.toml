@@ -26,3 +26,4 @@ env_logger = "0.10"
 log = { workspace = true }
 uuid = { workspace = true }
 dotenvy = { workspace = true }
+chrono = { workspace = true }

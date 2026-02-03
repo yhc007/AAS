@@ -124,6 +124,7 @@ async fn main() -> std::io::Result<()> {
             .wrap(Logger::default())
             .service(
                 web::scope("/api")
+                    .route("/dashboard", web::get().to(handlers::get_dashboard))
                     .route("/aas", web::get().to(handlers::list_aas))
                     .route("/aas", web::post().to(handlers::register_aas))
                     .route("/aas/search", web::get().to(handlers::search_aas))

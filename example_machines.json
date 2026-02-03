@@ -1,0 +1,67 @@
+[
+  {
+    "id": "machine001",
+    "name": "CNC Machine 1",
+    "type": "CNC",
+    "manufacturer": "FANUC",
+    "serial_number": "SN12345",
+    "model": "Series 30i",
+    "sensors": [
+      {
+        "id": "sensor001",
+        "name": "Spindle Temperature",
+        "type": "Temperature",
+        "unit": "Celsius",
+        "value": "45.5"
+      },
+      {
+        "id": "sensor002",
+        "name": "Spindle Speed",
+        "type": "Speed",
+        "unit": "RPM",
+        "value": "3000"
+      }
+    ]
+  },
+  {
+    "id": "machine002",
+    "name": "Lathe Machine 1",
+    "type": "Lathe",
+    "manufacturer": "DMG MORI",
+    "serial_number": "SN67890",
+    "model": "NLX 2500",
+    "sensors": [
+      {
+        "id": "sensor003",
+        "name": "Tool Position X",
+        "type": "Position",
+        "unit": "mm",
+        "value": "125.8"
+      },
+      {
+        "id": "sensor004",
+        "name": "Chuck Pressure",
+        "type": "Pressure",
+        "unit": "bar",
+        "value": "5.2"
+      }
+    ]
+  },
+  {
+    "id": "machine003",
+    "name": "Milling Machine 1",
+    "type": "Milling",
+    "manufacturer": "Haas",
+    "serial_number": "SN11111",
+    "model": "VF-2",
+    "sensors": [
+      {
+        "id": "sensor005",
+        "name": "Coolant Temperature",
+        "type": "Temperature",
+        "unit": "Celsius",
+        "value": "22.5"
+      }
+    ]
+  }
+]

@@ -1,0 +1,15 @@
+테이블명,영문 컬럼명,한글 컬럼명,데이터 타입 및 길이,NULL 옵션,PK,FK,설명
+aas_shells,id,AAS ID,TEXT,NOT NULL,PK,,AAS의 고유 식별자 (예: umati.machine.MM1001)
+aas_shells,id_short,짧은 ID,TEXT,NULL,,,사람이 읽기 쉬운 짧은 ID (예: MCT-A 01)
+aas_shells,shell_json,Shell JSON 데이터,JSONB,NOT NULL,,,AAS의 전체 JSON 데이터를 JSONB 형식으로 저장
+aas_shells,created_at,생성 일시,TIMESTAMP WITH TIME ZONE,NULL (DEFAULT: CURRENT_TIMESTAMP),,,레코드 생성 시간
+aas_shells,updated_at,수정 일시,TIMESTAMP WITH TIME ZONE,NULL (DEFAULT: CURRENT_TIMESTAMP),,,레코드 마지막 수정 시간
+
+인덱스 정보
+인덱스명,컬럼,타입
+aas_shells_pkey,id,PRIMARY KEY
+idx_aas_shells_id_short,id_short,INDEX
+
+테이블 설명
+Asset Administration Shell의 메인 정보를 저장하는 테이블
+현재 레코드 수: 44개

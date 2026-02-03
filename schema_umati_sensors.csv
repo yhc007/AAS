@@ -1,0 +1,21 @@
+테이블명,영문 컬럼명,한글 컬럼명,데이터 타입 및 길이,NULL 옵션,PK,FK,설명
+umati_sensors,id,센서 ID,VARCHAR,NOT NULL,PK,,센서의 고유 식별자
+umati_sensors,machine_id,기계 ID,VARCHAR,NOT NULL,,FK,이 센서가 속한 기계의 ID
+umati_sensors,name,센서 이름,VARCHAR,NULL,,,센서의 표시 이름
+umati_sensors,sensor_type,센서 타입,VARCHAR,NULL,,,센서 종류 (예: Status, Connection)
+umati_sensors,unit,측정 단위,VARCHAR,NULL,,,센서 측정값의 단위
+umati_sensors,created_at,생성 일시,TIMESTAMP,NULL (DEFAULT: CURRENT_TIMESTAMP),,,레코드 생성 시간
+
+인덱스 정보
+인덱스명,컬럼,타입
+umati_sensors_pkey,id,PRIMARY KEY
+
+외래키 제약조건
+제약조건명,컬럼,참조 테이블,참조 컬럼,삭제 규칙
+umati_sensors_machine_id_fkey,machine_id,umati_machines,id,ON DELETE CASCADE
+
+테이블 설명
+기계에 연결된 센서 정보
+AAS Submodel로 변환됨
+각 센서는 하나의 기계에 속함
+현재 레코드 수: 88개
