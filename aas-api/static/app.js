@@ -135,6 +135,11 @@ class AASBrowser {
         const content = document.getElementById('aasContent');
         content.innerHTML = `
             <div class="aas-info">
+                <div class="detail-toolbar">
+                    <a class="export-btn" href="${this.apiBase}/api/aas/${encodeURIComponent(aas.id)}/aasx" download>
+                        <i class="fas fa-file-export"></i> Export AASX
+                    </a>
+                </div>
                 <div class="info-grid">
                     <div class="info-card">
                         <h3><i class="fas fa-info-circle"></i> Basic Information</h3>
@@ -751,6 +756,11 @@ class AASBrowser {
             const content = document.getElementById('aasContent');
             content.innerHTML = `
                 <div class="aas-info">
+                    <div class="detail-toolbar">
+                        <a class="export-btn" href="${this.apiBase}/focas/aas/${encodeURIComponent(aasId)}/aasx" download>
+                            <i class="fas fa-file-export"></i> Export AASX
+                        </a>
+                    </div>
                     <div class="info-grid">
                         <div class="info-card">
                             <h3><i class="fas fa-info-circle"></i> Basic Information</h3>

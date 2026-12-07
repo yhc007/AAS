@@ -6,6 +6,106 @@ use crate::error::ApiError;
 use uuid::Uuid;
 use aas_umati::{UmatiSyncService, UmatiConnector, MachineStatus};
 use chrono::{DateTime, Utc};
+use std::io::Cursor;
+use aas_aasx::AasxWriter;
+
+/// AASX 미디어 타입 (IDTA 규격).
+const AASX_CONTENT_TYPE: &str = "application/asset-administration-shell-package+xml";
+
+/// Shell + Submodel들을 메모리상의 AASX(ZIP) 바이트로 직렬화한다.
+fn build_aasx(
+    aas: &AssetAdministrationShell,
+    submodels: &[Submodel],
+) -> Result<Vec<u8>, ApiError> {
+    let mut writer = AasxWriter::new(Cursor::new(Vec::new()));
+    writer
+        .write_aas(aas)
+        .map_err(|e| ApiError::InternalError(format!("AASX write error: {}", e)))?;
+    for sm in submodels {
+        writer
+            .write_submodel(sm)
+            .map_err(|e| ApiError::InternalError(format!("AASX write error: {}", e)))?;
+    }
+    let cursor = writer
+        .finish()
+        .map_err(|e| ApiError::InternalError(format!("AASX finalize error: {}", e)))?;
+    Ok(cursor.into_inner())
+}
+
+/// 다운로드 파일명으로 안전한 문자열만 남긴다 (헤더 인젝션/잘못된 파일명 방지).
+fn sanitize_filename(name: &str) -> String {
+    let s: String = name
+        .chars()
+        .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .collect();
+    if s.is_empty() { "aas".to_string() } else { s }
+}
+
+/// Shell을 repository(InMemory)에서 찾고, 없으면 focas_db로 폴백한다.
+/// 반환값의 bool은 focas_db에서 가져왔는지 여부(true=focas).
+async fn resolve_aas(
+    state: &AppState,
+    aas_id: &str,
+) -> Result<(AssetAdministrationShell, bool), ApiError> {
+    match state.server.get_aas(aas_id).await {
+        Ok(aas) => Ok((aas, false)),
+        Err(aas_server::ServerError::NotFound(_)) => {
+            // InMemory repository에 없으면 focas_db(PostgreSQL)에서 조회
+            if let Some(focas) = &state.focas_storage {
+                let aas = focas
+                    .get_aas(aas_id)
+                    .await
+                    .map_err(|_| ApiError::NotFound(format!("AAS not found: {}", aas_id)))?;
+                Ok((aas, true))
+            } else {
+                Err(ApiError::NotFound(format!("AAS not found: {}", aas_id)))
+            }
+        }
+        Err(e) => Err(e.into()),
+    }
+}
+
+/// Shell의 하위 Submodel들을 출처 저장소에 맞게 수집한다.
+async fn resolve_submodels(
+    state: &AppState,
+    aas_id: &str,
+    shell: &AssetAdministrationShell,
+    from_focas: bool,
+) -> Result<Vec<Submodel>, ApiError> {
+    if from_focas {
+        let focas = state
+            .focas_storage
+            .as_ref()
+            .ok_or_else(|| ApiError::InternalError("focas_db storage not configured".to_string()))?;
+        focas
+            .list_submodels(aas_id)
+            .await
+            .map_err(|e| ApiError::InternalError(format!("Failed to list submodels: {}", e)))
+    } else {
+        let submodel_refs = shell.submodels.clone().unwrap_or_default();
+        let mut submodels = Vec::new();
+        for submodel_ref in submodel_refs {
+            if let Some(key) = submodel_ref.keys.first() {
+                if let Ok(sm) = state.server.get_submodel(aas_id, &key.value).await {
+                    submodels.push(sm);
+                }
+            }
+        }
+        Ok(submodels)
+    }
+}
+
+/// AASX 바이트를 첨부 파일 다운로드 응답으로 만든다.
+fn aasx_download_response(bytes: Vec<u8>, filename_base: &str) -> HttpResponse {
+    let filename = sanitize_filename(filename_base);
+    HttpResponse::Ok()
+        .content_type(AASX_CONTENT_TYPE)
+        .insert_header((
+            actix_web::http::header::CONTENT_DISPOSITION,
+            format!("attachment; filename=\"{}.aasx\"", filename),
+        ))
+        .body(bytes)
+}
 
 // Registry handlers
 pub async fn list_aas(
@@ -28,16 +128,32 @@ pub async fn register_aas(
     state: web::Data<AppState>,
     req: web::Json<RegisterAasRequest>,
 ) -> ActixResult<HttpResponse, ApiError> {
+    let req = req.into_inner();
+
+    // RegisterAasRequest → AssetAdministrationShell 변환 (Registry + Repository 양쪽에 저장)
+    let asset_kind = match req.asset_kind.as_deref() {
+        Some("Type") => aas_core::AssetKind::Type,
+        Some("NotApplicable") => aas_core::AssetKind::NotApplicable,
+        _ => aas_core::AssetKind::Instance,
+    };
+
+    let aas = aas_core::AssetAdministrationShell::new(
+        aas_core::Identifier {
+            id: req.id.clone(),
+            id_type: aas_core::IdentifierType::IRI,
+        },
+        req.id_short.clone(),
+        aas_core::AssetInformation {
+            asset_kind,
+            global_asset_id: req.global_asset_id.clone(),
+            specific_asset_ids: None,
+            default_thumbnail: None,
+        },
+    );
+
     state
         .server
-        .registry
-        .register_aas(
-            req.id.clone(),
-            req.id_short.clone(),
-            req.endpoints.clone(),
-            req.asset_kind.clone(),
-            req.global_asset_id.clone(),
-        )
+        .create_aas_with_endpoints(aas, req.endpoints)
         .await?;
     Ok(HttpResponse::Created().json(serde_json::json!({ "status": "created" })))
 }
@@ -56,7 +172,7 @@ pub async fn get_aas(
     path: web::Path<String>,
 ) -> ActixResult<HttpResponse, ApiError> {
     let aas_id = path.into_inner();
-    let aas = state.server.get_aas(&aas_id).await?;
+    let (aas, _from_focas) = resolve_aas(&state, &aas_id).await?;
     Ok(HttpResponse::Ok().json(aas))
 }
 
@@ -100,7 +216,7 @@ pub async fn get_shell(
     path: web::Path<String>,
 ) -> ActixResult<HttpResponse, ApiError> {
     let aas_id = path.into_inner();
-    let shell = state.server.get_aas(&aas_id).await?;
+    let (shell, _from_focas) = resolve_aas(&state, &aas_id).await?;
     Ok(HttpResponse::Ok().json(shell))
 }
 
@@ -131,31 +247,79 @@ pub async fn list_submodels(
     path: web::Path<String>,
 ) -> ActixResult<HttpResponse, ApiError> {
     let aas_id = path.into_inner();
-    let shell = state.server.get_aas(&aas_id).await?;
-    
-    let submodel_refs = shell.submodels.unwrap_or_default();
-    let mut submodels = Vec::new();
-    
-    for submodel_ref in submodel_refs {
-        if let Some(key) = submodel_ref.keys.first() {
-            let submodel = state
-                .server
-                .get_submodel(&aas_id, &key.value)
-                .await?;
-            submodels.push(submodel);
-        }
-    }
-    
+    let (shell, from_focas) = resolve_aas(&state, &aas_id).await?;
+    let submodels = resolve_submodels(&state, &aas_id, &shell, from_focas).await?;
     Ok(HttpResponse::Ok().json(submodels))
+}
+
+/// Registry/Repository의 AAS를 그 하위 Submodel들과 함께 AASX 파일로 내보낸다.
+pub async fn export_aas_aasx(
+    state: web::Data<AppState>,
+    path: web::Path<String>,
+) -> ActixResult<HttpResponse, ApiError> {
+    let aas_id = path.into_inner();
+    // InMemory repository → 없으면 focas_db 폴백
+    let (shell, from_focas) = resolve_aas(&state, &aas_id).await?;
+    let submodels = resolve_submodels(&state, &aas_id, &shell, from_focas).await?;
+
+    let filename = shell
+        .identifiable
+        .referable
+        .id_short
+        .clone()
+        .unwrap_or_else(|| aas_id.clone());
+    let bytes = build_aasx(&shell, &submodels)?;
+    Ok(aasx_download_response(bytes, &filename))
+}
+
+#[derive(Deserialize)]
+pub struct RegisterSubmodelRequest {
+    pub id: String,
+    pub id_short: Option<String>,
+    pub semantic_id: Option<String>,
 }
 
 pub async fn create_submodel(
     state: web::Data<AppState>,
     path: web::Path<String>,
-    req: web::Json<Submodel>,
+    req: web::Json<RegisterSubmodelRequest>,
 ) -> ActixResult<HttpResponse, ApiError> {
     let aas_id = path.into_inner();
-    let submodel = req.into_inner();
+    let req = req.into_inner();
+
+    let semantics = req.semantic_id.map(|sid| aas_core::HasSemantics {
+        semantic_id: Some(aas_core::Reference {
+            ref_type: "GlobalReference".to_string(),
+            keys: vec![aas_core::Key {
+                key_type: "GlobalReference".to_string(),
+                value: sid,
+            }],
+        }),
+        supplemental_semantic_ids: None,
+    });
+
+    let submodel = Submodel {
+        identifiable: aas_core::Identifiable {
+            referable: aas_core::Referable {
+                id_short: req.id_short,
+                category: None,
+                description: None,
+                display_name: None,
+                model_type: Some("Submodel".to_string()),
+            },
+            identification: aas_core::Identifier {
+                id: req.id,
+                id_type: aas_core::IdentifierType::IRI,
+            },
+            administration: None,
+        },
+        kind: aas_core::HasKind {
+            kind: aas_core::ModelingKind::Instance,
+        },
+        semantics,
+        submodel_elements: None,
+    };
+
     state.server.create_submodel(&aas_id, submodel).await?;
     Ok(HttpResponse::Created().json(serde_json::json!({ "status": "created" })))
 }
@@ -202,13 +366,48 @@ pub async fn list_submodel_elements(
     Ok(HttpResponse::Ok().json(elements))
 }
 
+#[derive(Deserialize)]
+pub struct RegisterSubmodelElementRequest {
+    pub id_short: String,
+    pub value: Option<String>,
+    pub value_type: Option<String>,
+}
+
 pub async fn create_submodel_element(
     state: web::Data<AppState>,
     path: web::Path<(String, String)>,
-    req: web::Json<SubmodelElement>,
+    req: web::Json<RegisterSubmodelElementRequest>,
 ) -> ActixResult<HttpResponse, ApiError> {
     let (aas_id, submodel_id) = path.into_inner();
-    let element = req.into_inner();
+    let req = req.into_inner();
+
+    let value_type = match req.value_type.as_deref() {
+        Some("xs:double") | Some("double") => aas_core::ValueType::Double,
+        Some("xs:float") | Some("float") => aas_core::ValueType::Float,
+        Some("xs:int") | Some("xs:integer") | Some("int") | Some("integer") => {
+            aas_core::ValueType::Integer
+        }
+        Some("xs:long") | Some("long") => aas_core::ValueType::Long,
+        Some("xs:boolean") | Some("boolean") => aas_core::ValueType::Boolean,
+        Some("xs:dateTime") | Some("dateTime") => aas_core::ValueType::DateTime,
+        _ => aas_core::ValueType::String,
+    };
+
+    let prop = aas_core::Property {
+        referable: aas_core::Referable {
+            id_short: Some(req.id_short),
+            category: None,
+            description: None,
+            display_name: None,
+            model_type: Some("Property".to_string()),
+        },
+        semantics: None,
+        value_type,
+        value: req.value,
+        value_id: None,
+    };
+
+    let element = SubmodelElement::Property(prop);
     state
         .server
         .create_submodel_element(&aas_id, &submodel_id, element)
@@ -487,6 +686,34 @@ pub async fn list_focas_submodels(
         Ok(submodels) => Ok(HttpResponse::Ok().json(submodels)),
         Err(e) => Err(ApiError::InternalError(format!("Failed to list submodels: {}", e))),
     }
+}
+
+/// focas_db에 저장된 AAS를 하위 Submodel들과 함께 AASX 파일로 내보낸다.
+pub async fn export_focas_aas_aasx(
+    state: web::Data<AppState>,
+    path: web::Path<String>,
+) -> ActixResult<HttpResponse, ApiError> {
+    let aas_id = path.into_inner();
+    let focas_storage = state.focas_storage.as_ref()
+        .ok_or_else(|| ApiError::InternalError("focas_db storage not configured".to_string()))?;
+
+    let shell = focas_storage
+        .get_aas(&aas_id)
+        .await
+        .map_err(|e| ApiError::NotFound(format!("AAS not found: {}", e)))?;
+    let submodels = focas_storage
+        .list_submodels(&aas_id)
+        .await
+        .map_err(|e| ApiError::InternalError(format!("Failed to list submodels: {}", e)))?;
+
+    let filename = shell
+        .identifiable
+        .referable
+        .id_short
+        .clone()
+        .unwrap_or_else(|| aas_id.clone());
+    let bytes = build_aasx(&shell, &submodels)?;
+    Ok(aasx_download_response(bytes, &filename))
 }
 
 // OPC UA Server handlers

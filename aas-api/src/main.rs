@@ -131,6 +131,7 @@ async fn main() -> std::io::Result<()> {
                     .route("/aas/{aas_id}", web::get().to(handlers::get_aas))
                     .route("/aas/{aas_id}", web::put().to(handlers::update_aas_descriptor))
                     .route("/aas/{aas_id}", web::delete().to(handlers::unregister_aas))
+                    .route("/aas/{aas_id}/aasx", web::get().to(handlers::export_aas_aasx))
                     .route("/aas/{aas_id}/submodels", web::get().to(handlers::list_submodels))
                     .route("/aas/{aas_id}/submodels", web::post().to(handlers::create_submodel))
                     .route(
@@ -212,6 +213,7 @@ async fn main() -> std::io::Result<()> {
                 web::scope("/focas")
                     .route("/aas", web::get().to(handlers::list_focas_aas))
                     .route("/aas/{aas_id}", web::get().to(handlers::get_focas_aas))
+                    .route("/aas/{aas_id}/aasx", web::get().to(handlers::export_focas_aas_aasx))
                     .route("/aas/{aas_id}/submodels", web::get().to(handlers::list_focas_submodels)),
             )
             .service(actix_files::Files::new("/", "static/").index_file("index.html"))
